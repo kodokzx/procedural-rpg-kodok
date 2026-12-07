@@ -11,6 +11,7 @@ export const EMBERWRIGHT: ClassDef = {
   weapons: ['staff', 'wand'],
   offhands: ['focus'],
   kit: 2,
+  archetype: 'kodok',
   pencils: [[84 / 255, 108 / 255, 156 / 255], [214 / 255, 70 / 255, 52 / 255], [226 / 255, 188 / 255, 130 / 255]],
   start: ['spark', 'emberbolt'],
   gear: ['staff', 'robe'],

@@ -11,6 +11,7 @@ export const WARDEN: ClassDef = {
   weapons: ['sword', 'axe', 'mace', 'greatsword', 'greataxe'],
   offhands: ['shield'],
   kit: 0,
+  archetype: 'kodok',
   pencils: [[214 / 255, 70 / 255, 52 / 255], [84 / 255, 108 / 255, 156 / 255], [122 / 255, 62 / 255, 44 / 255]],
   start: ['strike', 'cleave'],
   gear: ['sword', 'jerkin'],

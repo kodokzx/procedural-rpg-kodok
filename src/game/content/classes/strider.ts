@@ -11,6 +11,7 @@ export const STRIDER: ClassDef = {
   weapons: ['bow', 'dagger'],
   offhands: ['quiver'],
   kit: 3,
+  archetype: 'kodok',
   pencils: [[94 / 255, 140 / 255, 78 / 255], [214 / 255, 70 / 255, 52 / 255], [74 / 255, 77 / 255, 94 / 255]],
   start: ['quickshot', 'arrowfan'],
   gear: ['shortbow', 'jerkin'],

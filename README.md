@@ -2,7 +2,19 @@
 
 An action RPG drawn in ballpoint and coloured pencil on cream paper, played in a browser on a desktop, a phone or with a gamepad. Pick a class, grow a skill tree, chase loot through five rarities, clear dungeons, and wander as far as you like: the land is generated as you go. The world is drawn entirely by shaders, and every item and class plate is drawn in code, so the game ships no textures, models or sprite sheets.
 
-**Play it: https://kevintngo.github.io/procedural-rpg/**
+**Play the Kodok edition: https://kodokzx.github.io/procedural-rpg-kodok/** · [the original](https://kevintngo.github.io/procedural-rpg/)
+
+## Kodok Studio edition
+
+A fork of [kevintngo/procedural-rpg](https://github.com/kevintngo/procedural-rpg) by Kevin Ngo (MIT). The only change is
+the hero: whichever class you pick, you play **Ade**, the Kodok Studio frog (green box body, eye bulges with pill pupils,
+the smile, rose cheeks, four short legs, box nub arms and the navy beret), drawn by the same pen and pencil shaders.
+Each class keeps its kit and moves: the Warden's sword and shield, the Emberwright's staff, the Strider's bow or
+daggers, the Cyborg's arm cannon. Townsfolk, beasts, the land and the rules are the original game's (the screenshots
+below are of the original).
+
+The frog is `src/gfx/archetypes/kodok.js`, a figure on the humanoid skeleton; every class in
+`src/game/content/classes/` points at it with `archetype: 'kodok'`.
 
 The art style is carried over from Valsera, a 2D game drawn the same way, from baked sprites to a live 3D world: one hatch slant for the whole page, visible strokes with paper showing through, shade as a second lay of a deeper pencil, light as bare paper, a sepia pen on scenery and a bold dark contour on figures, and one mustard part on every beast: the part that hurts.
 

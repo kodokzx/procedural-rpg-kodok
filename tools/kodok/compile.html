@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>compile check</title>
+<script type="module">
+  import { EntityPass } from '/src/gfx/passes/entities.js';
+  import '/src/gfx/renderer.js';
+  const gl = document.createElement('canvas').getContext('webgl2');
+  const pass = new EntityPass(gl);
+  const out = {};
+  for (const id of ['humanoid', 'kodok']) {
+    try { pass.program(id); out[id] = 'ok'; } catch (e) { out[id] = String(e && e.message || e).slice(0, 3000); }
+  }
+  window.RESULT = out;
+  document.title = 'done';
+</script>

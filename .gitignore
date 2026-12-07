@@ -3,3 +3,4 @@ dist/
 .claude/
 node_modules/
 trailer/out/
+tools/kodok/*.png

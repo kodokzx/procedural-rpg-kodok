@@ -14,7 +14,7 @@ export const CYBORG: ClassDef = {
   pencils: [[70 / 255, 150 / 255, 150 / 255], [74 / 255, 77 / 255, 94 / 255], [54 / 255, 52 / 255, 60 / 255]],
   start: ['pulselaser', 'attentionbeam'],
   gear: ['armcannon', 'plating'],
-  archetype: 'cyborg',
+  archetype: 'kodok',
   heroName: 'Thariq',
   startLevel: 99,
   bar: ['pulselaser', 'attentionbeam', 'gradientdescent', 'firewall', 'phaseshift', 'scalinglaw'],
