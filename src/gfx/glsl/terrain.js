@@ -42,80 +42,68 @@ struct Hit { float t; int kind; float mat; Prop pr; ivec2 cell; };
 bool gReveal = false;
 float gRevealT = 0.0;
 
-void marchScene(vec3 ro, vec3 rd, float tMin, float tMax, out Hit hit) {
-  hit.kind = 0; hit.t = tMax; hit.mat = 0.0; hit.cell = ivec2(0);
-  float t = tMin, tPrev = tMin;
+// The view ray (sh false: fills hit, returns 1) and the sun's shadow ray (sh true: returns how lit, leaves hit alone)
+// share this one loop, so the prop shapes inside it are built into the shader once. Direct3D inlines every call, and
+// a separate shadow march meant a second full copy of every prop: minutes of shader building on Intel graphics.
+float traceScene(vec3 ro, vec3 rd, float tMin, float tMax, bool sh, inout Hit hit) {
+  if (!sh) { hit.kind = 0; hit.t = tMax; hit.mat = 0.0; hit.cell = ivec2(0); }
+  float t = tMin, tPrev = tMin, res = 1.0;
   ivec2 last = ivec2(-99999);
   bool has = false;
   Prop pr; mat2 pm;
-  for (int i = 0; i < MARCH_STEPS; i++) {
+  int steps = sh ? SHADOW_STEPS : MARCH_STEPS;
+  for (int i = 0; i < steps + uLoopZero; i++) {
     vec3 p = ro + rd * t;
     float above = p.y - hAt(p.xz);
     float eps = 0.0016 * t + 0.003;
-    if (above < eps) {
-      float a = tPrev, b = t;
-      for (int k = 0; k < 5; k++) {
-        float m = 0.5 * (a + b);
-        vec3 q = ro + rd * m;
-        if (q.y - hAt(q.xz) < eps) b = m; else a = m;
-      }
-      hit.t = b; hit.kind = 1;
-      return;
-    }
     float d;
+    if (sh) {
+      if (above < -0.03) return 0.0;
+      d = above * 0.6 + 0.06;
+      if (t > 1.5) res = min(res, 16.0 * above / t);
+    } else {
+      if (above < eps) {
+        float a = tPrev, b = t;
+        for (int k = 0; k < 5; k++) {
+          float m = 0.5 * (a + b);
+          vec3 q = ro + rd * m;
+          if (q.y - hAt(q.xz) < eps) b = m; else a = m;
+        }
+        hit.t = b; hit.kind = 1;
+        return 1.0;
+      }
+      d = above < PROP_HMAX ? above * 0.5 : (above - PROP_HMAX) * 0.5 + 0.35;
+    }
     if (above < PROP_HMAX) {
-      d = above * 0.5;
       ivec2 cell = ivec2(floor(p.xz / CELL));
       if (cell != last) { last = cell; has = cellProp(cell, pr); if (has) pm = propRot(pr); }
       if (has) {
         float m;
         float dp = propSdf(toProp(p, pr, pm), pr, m) * pr.scale;
-        if (dp < eps) {
+        if (sh) {
+          if (dp < 0.01) return 0.0;
+          res = min(res, 11.0 * dp / t);
+        } else if (dp < eps) {
           if (!(gReveal && t < gRevealT && propSeeThrough(pr.type, m))) {
             hit.t = t; hit.kind = 2; hit.mat = m; hit.pr = pr; hit.cell = cell;
-            return;
+            return 1.0;
           }
           dp = 0.3;
         }
         d = min(d, dp);
       }
       d = min(d, cellExit(p.xz, rd.xz));
-    } else {
-      d = (above - PROP_HMAX) * 0.5 + 0.35;
     }
     tPrev = t;
-    t += max(d, 0.02);
-    if (t > tMax) break;
-  }
-}
-
-float shadowMarch(vec3 p, vec3 L) {
-  float res = 1.0, t = 0.1;
-  ivec2 last = ivec2(-99999);
-  bool has = false;
-  Prop pr; mat2 pm;
-  for (int i = 0; i < SHADOW_STEPS; i++) {
-    vec3 q = p + L * t;
-    float above = q.y - hAt(q.xz);
-    if (above < -0.03) return 0.0;
-    float d = above * 0.6 + 0.06;
-    if (t > 1.5) res = min(res, 16.0 * above / t);
-    if (above < PROP_HMAX) {
-      ivec2 cell = ivec2(floor(q.xz / CELL));
-      if (cell != last) { last = cell; has = cellProp(cell, pr); if (has) pm = propRot(pr); }
-      if (has) {
-        float m;
-        float dp = propSdf(toProp(q, pr, pm), pr, m) * pr.scale;
-        if (dp < 0.01) return 0.0;
-        res = min(res, 11.0 * dp / t);
-        d = min(d, dp);
-      }
-      d = min(d, cellExit(q.xz, L.xz));
+    if (sh) {
+      t += clamp(d, 0.07, 5.0);
+      if (res < 0.02 || p.y > uMaxY || t > tMax) break;
+    } else {
+      t += max(d, 0.02);
+      if (t > tMax) break;
     }
-    t += clamp(d, 0.07, 5.0);
-    if (res < 0.02 || q.y > uMaxY || t > 46.0) break;
   }
-  return saturate(res);
+  return sh ? saturate(res) : 1.0;
 }
 
 float cloudShadow(vec2 xz) {

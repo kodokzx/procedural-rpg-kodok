@@ -1,3 +1,4 @@
+import { DEVICE } from '../core/device.js';
 import { GAME } from '../config.js';
 import { damp } from '../core/math.js';
 import { World } from '../world/world.js';
@@ -116,7 +117,7 @@ export class Game {
     this.input = new Input(canvas, o.settings.keys, o.settings.pad);
     this.overworld = new World(o.seed);
     this.world = this.overworld;
-    this.renderer = new Renderer(canvas, this.world, { lite: o.touch || o.settings.quality === 'low' });
+    this.renderer = new Renderer(canvas, this.world, { lite: o.touch || o.settings.quality === 'low' || (o.settings.quality === 'auto' && DEVICE.weakGpu) });
     if (o.settings.quality === 'high') this.renderer.quality = 'high';
     this.camera = new Camera();
     this.env = createEnv();
@@ -256,8 +257,10 @@ export class Game {
     w.prune(p.x, p.z);
     this.camera.still = this.reducedMotion;
     this.camera.update(real, [p.x, p.y + 1.0, p.z], this.renderer.size.cssW / this.renderer.size.cssH, (x: number, z: number) => w.surface(x, z));
-    if (!this.warmed) this.warmed = this.renderer.warm();
-    if (this.settings.quality === 'auto') this.renderer.adapt(ms);
+    // the world's shader first: warming the figures and effects alongside it only slows its build
+    if (!this.warmed && (this.renderer as unknown as { worldReady?: boolean }).worldReady) this.warmed = this.renderer.warm();
+    // blank paper frames while the world's shader builds are no guide to how heavy the real ones are
+    if (this.settings.quality === 'auto' && (this.renderer as unknown as { worldReady?: boolean }).worldReady) this.renderer.adapt(ms);
     this.renderer.render(this.view.build(this.time));
     this.input.endFrame();
 

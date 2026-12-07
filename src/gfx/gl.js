@@ -17,10 +17,15 @@ export function createContext(canvas) {
   return { gl, caps };
 }
 
-function compile(gl, type, source, label) {
+function compile(gl, type, source, label, check = true) {
   const sh = gl.createShader(type);
   gl.shaderSource(sh, source);
   gl.compileShader(sh);
+  if (check) checkShader(gl, sh, source, label);
+  return sh;
+}
+
+function checkShader(gl, sh, source, label) {
   if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
     const log = gl.getShaderInfoLog(sh) || '';
     const lines = source.split('\n');
@@ -48,10 +53,32 @@ export class Program {
     this.gl = gl;
     this.name = name;
     const p = (this.handle = gl.createProgram());
-    const v = compile(gl, gl.VERTEX_SHADER, assemble(vs, defines), name + ' (vertex)');
-    const f = compile(gl, gl.FRAGMENT_SHADER, assemble(fs, defines), name + ' (fragment)');
+    // With KHR_parallel_shader_compile the driver builds the program in the background: nothing here waits on it,
+    // and the page keeps running (a white, frozen page for a minute on Intel graphics otherwise). `ready` says when.
+    const par = gl.getExtension('KHR_parallel_shader_compile');
+    const vsrc = assemble(vs, defines), fsrc = assemble(fs, defines);
+    const v = compile(gl, gl.VERTEX_SHADER, vsrc, name + ' (vertex)', !par);
+    const f = compile(gl, gl.FRAGMENT_SHADER, fsrc, name + ' (fragment)', !par);
     gl.attachShader(p, v); gl.attachShader(p, f);
     gl.linkProgram(p);
+    this.pending = par ? { par, v, f, vsrc, fsrc } : null;
+    this.uniforms = {};
+    this.unit = 0;
+    if (!par) this.finish(v, f);
+  }
+  /** True once the program is built (at once without the parallel extension). Throws if it failed. */
+  get ready() {
+    const w = this.pending;
+    if (!w) return true;
+    if (!this.gl.getProgramParameter(this.handle, w.par.COMPLETION_STATUS_KHR)) return false;
+    this.pending = null;
+    checkShader(this.gl, w.v, w.vsrc, this.name + ' (vertex)');
+    checkShader(this.gl, w.f, w.fsrc, this.name + ' (fragment)');
+    this.finish(w.v, w.f);
+    return true;
+  }
+  finish(v, f) {
+    const gl = this.gl, p = this.handle, name = this.name;
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`Program "${name}" failed to link: ${gl.getProgramInfoLog(p)}`);
     gl.deleteShader(v); gl.deleteShader(f);
     this.uniforms = {};
@@ -64,6 +91,14 @@ export class Program {
     this.unit = 0;
   }
   use() {
+    // a pass that cannot draw without it: wait for the driver after all (asking LINK_STATUS blocks until it is done)
+    if (this.pending) {
+      const w = this.pending;
+      this.pending = null;
+      checkShader(this.gl, w.v, w.vsrc, this.name + ' (vertex)');
+      checkShader(this.gl, w.f, w.fsrc, this.name + ' (fragment)');
+      this.finish(w.v, w.f);
+    }
     this.gl.useProgram(this.handle);
     this.unit = 0;
     return this;

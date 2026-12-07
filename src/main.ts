@@ -45,6 +45,25 @@ try {
     persistAccount: () => store.saveAccount(account),
   });
   (window as unknown as { __game: Game }).__game = game;
+  // While the world's shader is still being built (a minute on the first visit with laptop graphics), say so.
+  {
+    const note = document.createElement('div');
+    note.setAttribute('role', 'status');
+    note.textContent = 'Sharpening the pencils… on laptop graphics the first visit can take up to a minute.';
+    Object.assign(note.style, {
+      position: 'fixed', left: '50%', bottom: '18px', transform: 'translateX(-50%)', zIndex: '50', padding: '8px 14px',
+      background: '#f1ebdc', color: '#4a2e18', border: '2px solid #623c1e', borderRadius: '8px', font: '16px "Patrick Hand", sans-serif',
+      maxWidth: 'calc(100vw - 32px)', textAlign: 'center', pointerEvents: 'none',
+    });
+    const r = game.renderer as unknown as { worldReady?: boolean };
+    let shown = false;
+    const watch = () => {
+      if (r.worldReady) { note.remove(); return; }
+      if (!shown && r.worldReady === false) { document.body.appendChild(note); shown = true; }
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
+  }
   initSettings(settings, game);
   bindGame(game);
 

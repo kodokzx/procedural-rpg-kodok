@@ -5,10 +5,15 @@
   import { EntityPass } from '/src/gfx/passes/entities.js';
   import '/src/gfx/renderer.js';
   const gl = document.createElement('canvas').getContext('webgl2');
+  const only = new URLSearchParams(location.search).get('only');
   const pass = new EntityPass(gl);
   const out = {};
-  for (const id of ['humanoid', 'kodok']) {
-    try { pass.program(id); out[id] = 'ok'; } catch (e) { out[id] = String(e && e.message || e).slice(0, 3000); }
+  const { WorldPass } = await import('/src/gfx/passes/world.js');
+  const wp = new WorldPass(gl);
+  for (const q of (only ? [only] : ['low', 'high'])) { const t0 = performance.now(); try { wp.program(q); out['world:' + q] = 'ok ' + Math.round(performance.now() - t0) + ' ms'; } catch (e) { out['world:' + q] = String(e && e.message || e).slice(0, 1500); } }
+  for (const id of ['humanoid', 'kodok', 'sproutling', 'cragling']) {
+    const t1 = performance.now();
+    try { pass.program(id); out[id] = 'ok ' + Math.round(performance.now() - t1) + ' ms'; } catch (e) { out[id] = String(e && e.message || e).slice(0, 3000); }
   }
   window.RESULT = out;
   document.title = 'done';

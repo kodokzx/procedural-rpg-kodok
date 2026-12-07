@@ -74,7 +74,7 @@ float penLine(float d) { return 1.0 - smoothstep(gPen * 0.55, gPen * 1.15, abs(d
 
 float lightPool(vec3 p, vec3 N) {
   float acc = 0.0;
-  for (int i = 0; i < MAX_LIGHTS; i++) {
+  for (int i = 0; i < MAX_LIGHTS + uLoopZero; i++) {
     if (i >= uLightCount) break;
     vec3 d = uLightPos[i].xyz - p;
     float r = uLightPos[i].w, d2 = dot(d, d);

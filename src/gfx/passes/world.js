@@ -31,7 +31,7 @@ float gSnow = 0.0;
 
 float casterShadow(vec3 p) {
   float s = 1.0;
-  for (int i = 0; i < MAX_CASTERS; i++) {
+  for (int i = 0; i < MAX_CASTERS + uLoopZero; i++) {
     if (i >= uCasterCount) break;
     s = min(s, sphereShadow(p, uSunDir, uCasters[i], 4.0));
   }
@@ -39,7 +39,7 @@ float casterShadow(vec3 p) {
 }
 float casterContact(vec3 p) {
   float o = 0.0;
-  for (int i = 0; i < MAX_CASTERS; i++) {
+  for (int i = 0; i < MAX_CASTERS + uLoopZero; i++) {
     if (i >= uCasterCount) break;
     vec4 c = uCasters[i];
     float flat_ = 1.0 - smoothstep(0.35 * c.w, 1.15 * c.w, length(p.xz - c.xz));
@@ -48,11 +48,21 @@ float casterContact(vec3 p) {
   return o;
 }
 
-vec3 propNormal(vec3 q, Prop pr) {
-  const vec2 e = vec2(1.0, -1.0) * 0.012;
+vec3 propNormal(vec3 q, Prop pr, out float open) {
+  // the same four taps as before, in a loop the compiler cannot unroll, so propSdf is built once here and not four
+  // times (Direct3D inlines every call: four copies of every prop's shape made the world shader take minutes)
   float m;
-  return normalize(e.xyy * propSdf(q + e.xyy, pr, m) + e.yyx * propSdf(q + e.yyx, pr, m) +
-                   e.yxy * propSdf(q + e.yxy, pr, m) + e.xxx * propSdf(q + e.xxx, pr, m));
+  vec3 n = vec3(0.0);
+  open = 1.0;
+  for (int i = 0; i < 5 + uLoopZero; i++) {
+    // taps 0-3 give the normal; tap 4 looks 0.4 out along it to see how open the surface is (ambient occlusion)
+    vec3 e = i == 0 ? vec3(1.0, -1.0, -1.0) : i == 1 ? vec3(-1.0, -1.0, 1.0) : i == 2 ? vec3(-1.0, 1.0, -1.0) : vec3(1.0);
+    vec3 at = i < 4 ? q + e * 0.012 : q + normalize(n) * 0.4;
+    float d = propSdf(at, pr, m);
+    if (i < 4) n += e * d;
+    else open = saturate(d / 0.4);
+  }
+  return normalize(n);
 }
 
 void lightSurf(inout Surf s, vec3 p, vec3 N, float shadow, float ao, out float shade) {
@@ -84,9 +94,31 @@ void main() {
 
   Hit hit;
   hit.kind = 0; hit.t = tMax; hit.mat = 0.0; hit.cell = ivec2(0);
-  if (tMin < tMax) marchScene(ro, rd, tMin, tMax, hit);
+  // pass 0 marches the view ray and works out the surface's shape normal; pass 1 marches the sun's shadow ray from
+  // there. One traceScene call for both keeps the prop shapes built into the shader once (see uLoopZero).
   float tw = (rd.y < -1e-4 && ro.y > SEA) ? (SEA - ro.y) / rd.y : 1e9;
-  bool wet = tw < hit.t;
+  bool wet = false;
+  vec3 p = ro, Ngeo = vec3(0.0, 1.0, 0.0), hq = vec3(0.0), hn = vec3(0.0, 1.0, 0.0);
+  mat2 hpm = mat2(1.0);
+  float hOpen = 1.0, shShared = 1.0;
+  for (int pass = 0; pass < 2 + uLoopZero; pass++) {
+    bool sun = pass == 1;
+    vec3 o = sun ? p + Ngeo * (hit.kind == 1 ? 0.05 : 0.08) : ro;
+    float r = 1.0;
+    if (sun || tMin < tMax) r = traceScene(o, sun ? uSunDir : rd, sun ? 0.1 : tMin, sun ? 46.0 : tMax, sun, hit);
+    if (sun) { shShared = r; break; }
+    wet = tw < hit.t;
+    p = ro + rd * hit.t;
+    if (hit.kind == 1) Ngeo = terrainNormal(p.xz);
+    else if (hit.kind == 2) {
+      hpm = propRot(hit.pr);
+      hq = toProp(p, hit.pr, hpm);
+      hn = propNormal(hq, hit.pr, hOpen);
+      mat2 hb = transpose(hpm);
+      Ngeo = vec3(hb * hn.xz, hn.y).xzy;
+    }
+    if (!((hit.kind == 1 && !wet) || hit.kind == 2)) break;
+  }
 
   Surf s = newSurf();
   vec3 N = vec3(0.0, 1.0, 0.0);
@@ -101,14 +133,13 @@ void main() {
     depth = 9000.0;
     id = -1.0;
   } else {
-    vec3 p = ro + rd * hit.t;
     gPen = max(hit.t * uPen, 0.004);
     if (hit.kind == 1) {
-      N = terrainNormal(p.xz);
+      N = Ngeo;
       vec3 Nd = N;
       float canopy;
       groundSurf(p, hit.t, Nd, s, canopy);
-      float sh = wet ? 1.0 : shadowMarch(p + N * 0.05, uSunDir);
+      float sh = shShared;
       gSun = cloudShadow(p.xz);
       sh = min(sh, casterShadow(p + N * 0.03));
       float ao = (1.0 - 0.3 * canopy) * (1.0 - 0.55 * casterContact(p));
@@ -118,9 +149,9 @@ void main() {
       id = 0.02;
       sheet = vec2(dot(rd, uPaperFwd), dot(rd, uPaperFwdB)) * hit.t;
     } else if (hit.kind == 2) {
-      mat2 pm = propRot(hit.pr);
-      vec3 q = toProp(p, hit.pr, pm);
-      vec3 n = propNormal(q, hit.pr);
+      mat2 pm = hpm;
+      vec3 q = hq;
+      vec3 n = hn;
       vec2 buv = (hit.pr.base.xz + 0.5) * INV_T;
       vec4 bm = textureLod(uMatTex, buv, 0.0);
       gSnow = bm.b;
@@ -138,8 +169,8 @@ void main() {
       N = vec3(back * n.xz, n.y).xzy;
       vec3 Ng = vec3(back * ng.xz, ng.y).xzy;
       gSun = cloudShadow(p.xz);
-      float sh = shadowMarch(p + Ng * 0.08, uSunDir);
-      float open = saturate(propSdf(q + ng * 0.4, hit.pr, hit.mat) / 0.4);
+      float sh = shShared;
+      float open = hOpen;
       float ao = (0.6 + 0.4 * saturate(q.y * 0.5)) * mix(0.5, 1.0, open);
       lightSurf(s, p, N, sh, ao, shade);
       kind = s.soft;

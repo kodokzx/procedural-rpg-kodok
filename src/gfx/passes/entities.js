@@ -52,10 +52,14 @@ float eMove, eExtra, eSpare;
 ${def.glsl}
 
 vec3 entNormal(vec3 p) {
-  const vec2 e = vec2(1.0, -1.0) * 0.006;
+  // four taps in a loop the compiler cannot unroll: entMap is built once here instead of four times
   float m;
-  return normalize(e.xyy * entMap(p + e.xyy, m) + e.yyx * entMap(p + e.yyx, m) +
-                   e.yxy * entMap(p + e.yxy, m) + e.xxx * entMap(p + e.xxx, m));
+  vec3 n = vec3(0.0);
+  for (int i = 0; i < 4 + uLoopZero; i++) {
+    vec3 e = i == 0 ? vec3(1.0, -1.0, -1.0) : i == 1 ? vec3(-1.0, -1.0, 1.0) : i == 2 ? vec3(-1.0, 1.0, -1.0) : vec3(1.0);
+    n += e * entMap(p + e * 0.006, m);
+  }
+  return normalize(n);
 }
 
 void main() {
@@ -81,7 +85,7 @@ void main() {
   float mat = 0.0, minD = 1e3, tEdge = t, inner = 0.0;
   bool hit = false;
   float w = max(OUTLINE_PX * pix * t, 0.03);
-  for (int i = 0; i < ${def.steps || 56}; i++) {
+  for (int i = 0; i < ${def.steps || 56} + uLoopZero; i++) {
     float d = entMap(lo + ld * t, mat);
     if (d < 0.5 * pix * t) { hit = true; break; }
     if (d < minD) { minD = d; tEdge = t; }
@@ -185,7 +189,9 @@ export class EntityPass {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
     for (const [id, batch] of batches) {
       if (!batch.count) continue;
-      const p = this.program(id).use();
+      const prog = this.program(id);
+      if (!prog.ready) continue; // still being built in the background: this figure shows from the next frames
+      const p = prog.use();
       applyFrame(p);
       p.set('uTime', frame.timeTwos);
       p.set('uViewProj', frame.camera.viewProj).set('uBound', [p.def.boundY, p.def.boundR]);

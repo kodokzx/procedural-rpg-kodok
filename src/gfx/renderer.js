@@ -4,6 +4,7 @@ import { clamp } from '../core/math.js';
 const PAPER_TURN = 0.3;
 import { LEAF_PALETTE } from '../world/biomes.js';
 import { createContext, Target } from './gl.js';
+import { LITE_FLAG } from '../core/device.js';
 import './glsl/common.js';
 import { WorldTextures } from './worldTextures.js';
 import { WorldPass } from './passes/world.js';
@@ -21,6 +22,14 @@ export class Renderer {
   constructor(canvas, world, opts = {}) {
     this.canvas = canvas;
     const { gl } = createContext(canvas);
+    // If the GPU drops the context anyway (a driver reset under too heavy a frame), remember it and come back once in
+    // the lighter mode instead of leaving a white page.
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      let tried = false;
+      try { tried = localStorage.getItem(LITE_FLAG) === '1'; localStorage.setItem(LITE_FLAG, '1'); } catch { tried = true; }
+      if (!tried) location.reload();
+    });
     this.gl = gl;
     this.worldTex = new WorldTextures(gl, world);
     this.minimap = new Minimap(this.worldTex);
@@ -188,6 +197,16 @@ export class Renderer {
     this.pencil[3] = s.dpr;
     this.paperAnchor[0] = Math.floor(frame.focus[0] / 64) * 64;
     this.paperAnchor[2] = Math.floor(frame.focus[2] / 64) * 64;
+    // Until the world's shader is built (in the background where the browser allows) draw only blank paper: the page
+    // stays alive instead of freezing on a white screen.
+    this.worldReady = this.worldPass.program(this.quality).ready;
+    if (!this.worldReady) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, s.width, s.height);
+      gl.clearColor(0.945, 0.922, 0.863, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      return;
+    }
     this.beginTiming();
     gl.bindVertexArray(this.vao);
     this.worldPass.render(t.scene, frame, this.worldTex, this.frameFn, this.quality);

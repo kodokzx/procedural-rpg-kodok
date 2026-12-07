@@ -4,6 +4,9 @@ registerChunk('common', glsl`
 #define PI 3.14159265
 #define TAU 6.2831853
 #define saturate(x) clamp(x, 0.0, 1.0)
+// Never set, so always 0. Added to the long marches' loop bounds so ANGLE's Direct3D compiler cannot unroll them: unrolled,
+// the world shader took minutes to build on Intel UHD graphics, froze the page, and the GPU reset left it white.
+uniform int uLoopZero;
 
 float hash11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float hash12(vec2 p) {
