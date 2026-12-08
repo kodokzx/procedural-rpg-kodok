@@ -35,6 +35,8 @@ export class Renderer {
     this.minimap = new Minimap(this.worldTex);
     this.worldPass = new WorldPass(gl);
     this.quality = opts.lite ? 'low' : 'high';
+    // the quick land-only shader first (seconds), then the full one, both built in the background where possible
+    this.worldPass.program('quick');
     this.worldPass.program(this.quality);
     this.toWarm = null;
     this.entityPass = new EntityPass(gl);
@@ -199,7 +201,9 @@ export class Renderer {
     this.paperAnchor[2] = Math.floor(frame.focus[2] / 64) * 64;
     // Until the world's shader is built (in the background where the browser allows) draw only blank paper: the page
     // stays alive instead of freezing on a white screen.
-    this.worldReady = this.worldPass.program(this.quality).ready;
+    this.fullReady = this.worldPass.program(this.quality).ready;
+    const shown = this.fullReady ? this.quality : 'quick';
+    this.worldReady = this.fullReady || this.worldPass.program('quick').ready;
     if (!this.worldReady) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, s.width, s.height);
@@ -209,7 +213,7 @@ export class Renderer {
     }
     this.beginTiming();
     gl.bindVertexArray(this.vao);
-    this.worldPass.render(t.scene, frame, this.worldTex, this.frameFn, this.quality);
+    this.worldPass.render(t.scene, frame, this.worldTex, this.frameFn, shown);
     this.post.runInk(t, this.frameFn);
     this.entityPass.render(t.ent, frame, frame.batches, this.frameFn);
     this.fxPass.render(t.ent, frame, frame.fx.data, frame.fx.count, t.scene.textures[1]);

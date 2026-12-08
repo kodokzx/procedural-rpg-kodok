@@ -392,7 +392,9 @@ export class FxPass {
   render(target, frame, data, count, sceneGbuf) {
     if (!count) return;
     const gl = this.gl;
-    const p = this.program().use();
+    const prog = this.program();
+    if (!prog.ready) return; // still being built in the background
+    const p = prog.use();
     target.bind(1);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);

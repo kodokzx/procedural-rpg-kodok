@@ -258,7 +258,7 @@ export class Game {
     this.camera.still = this.reducedMotion;
     this.camera.update(real, [p.x, p.y + 1.0, p.z], this.renderer.size.cssW / this.renderer.size.cssH, (x: number, z: number) => w.surface(x, z));
     // the world's shader first: warming the figures and effects alongside it only slows its build
-    if (!this.warmed && (this.renderer as unknown as { worldReady?: boolean }).worldReady) this.warmed = this.renderer.warm();
+    if (!this.warmed && (this.renderer as unknown as { fullReady?: boolean }).fullReady) this.warmed = this.renderer.warm();
     // blank paper frames while the world's shader builds are no guide to how heavy the real ones are
     if (this.settings.quality === 'auto' && (this.renderer as unknown as { worldReady?: boolean }).worldReady) this.renderer.adapt(ms);
     this.renderer.render(this.view.build(this.time));

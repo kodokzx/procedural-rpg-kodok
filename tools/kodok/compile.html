@@ -2,19 +2,26 @@
 <meta charset="utf-8" />
 <title>compile check</title>
 <script type="module">
-  import { EntityPass } from '/src/gfx/passes/entities.js';
+  // Builds each shader program and waits until it is really done (programs build in the background now), timing each.
+  // ?only=low|high|quick limits the world programs.
   import '/src/gfx/renderer.js';
+  import { EntityPass } from '/src/gfx/passes/entities.js';
+  import { WorldPass } from '/src/gfx/passes/world.js';
   const gl = document.createElement('canvas').getContext('webgl2');
   const only = new URLSearchParams(location.search).get('only');
-  const pass = new EntityPass(gl);
   const out = {};
-  const { WorldPass } = await import('/src/gfx/passes/world.js');
+  const settle = async (make) => {
+    const t0 = performance.now();
+    try {
+      const p = make();
+      while (!p.ready) await new Promise((r) => setTimeout(r, 50));
+      return 'ok ' + Math.round(performance.now() - t0) + ' ms';
+    } catch (e) { return String(e && e.message || e).slice(0, 1500); }
+  };
   const wp = new WorldPass(gl);
-  for (const q of (only ? [only] : ['low', 'high'])) { const t0 = performance.now(); try { wp.program(q); out['world:' + q] = 'ok ' + Math.round(performance.now() - t0) + ' ms'; } catch (e) { out['world:' + q] = String(e && e.message || e).slice(0, 1500); } }
-  for (const id of ['humanoid', 'kodok', 'sproutling', 'cragling']) {
-    const t1 = performance.now();
-    try { pass.program(id); out[id] = 'ok ' + Math.round(performance.now() - t1) + ' ms'; } catch (e) { out[id] = String(e && e.message || e).slice(0, 3000); }
-  }
+  for (const q of (only ? only.split(',') : ['quick', 'low', 'high'])) out['world:' + q] = await settle(() => wp.program(q));
+  const pass = new EntityPass(gl);
+  for (const id of ['humanoid', 'kodok', 'sproutling', 'cragling']) out[id] = await settle(() => pass.program(id));
   window.RESULT = out;
   document.title = 'done';
 </script>

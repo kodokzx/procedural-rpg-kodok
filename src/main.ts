@@ -55,11 +55,12 @@ try {
       background: '#f1ebdc', color: '#4a2e18', border: '2px solid #623c1e', borderRadius: '8px', font: '16px "Patrick Hand", sans-serif',
       maxWidth: 'calc(100vw - 32px)', textAlign: 'center', pointerEvents: 'none',
     });
-    const r = game.renderer as unknown as { worldReady?: boolean };
+    const r = game.renderer as unknown as { worldReady?: boolean; fullReady?: boolean };
     let shown = false;
     const watch = () => {
-      if (r.worldReady) { note.remove(); return; }
-      if (!shown && r.worldReady === false) { document.body.appendChild(note); shown = true; }
+      if (r.fullReady) { note.remove(); return; }
+      if (!shown && r.fullReady === false) { document.body.appendChild(note); shown = true; }
+      if (r.worldReady) note.textContent = 'Drawing the trees and houses… the first visit on laptop graphics takes about a minute; after that it is quick.';
       requestAnimationFrame(watch);
     };
     requestAnimationFrame(watch);

@@ -110,6 +110,7 @@ void main() {
     wet = tw < hit.t;
     p = ro + rd * hit.t;
     if (hit.kind == 1) Ngeo = terrainNormal(p.xz);
+#ifndef NO_PROPS
     else if (hit.kind == 2) {
       hpm = propRot(hit.pr);
       hq = toProp(p, hit.pr, hpm);
@@ -117,6 +118,7 @@ void main() {
       mat2 hb = transpose(hpm);
       Ngeo = vec3(hb * hn.xz, hn.y).xzy;
     }
+#endif
     if (!((hit.kind == 1 && !wet) || hit.kind == 2)) break;
   }
 
@@ -148,6 +150,7 @@ void main() {
       kind = s.soft;
       id = 0.02;
       sheet = vec2(dot(rd, uPaperFwd), dot(rd, uPaperFwdB)) * hit.t;
+#ifndef NO_PROPS
     } else if (hit.kind == 2) {
       mat2 pm = hpm;
       vec3 q = hq;
@@ -177,6 +180,7 @@ void main() {
       id = 0.1 + 0.9 * hash12(floor(hit.pr.base.xz * 2.0 + 0.5));
       vec3 stand = hit.pr.base + vec3(0.0, 1.5 * hit.pr.scale, 0.0) - ro;
       sheet = max(vec2(dot(stand, uPaperFwd), dot(stand, uPaperFwdB)), 1.0);
+#endif
     } else {
       s.albedo = P_SLATE; s.cover = 0.7;
     }
@@ -217,6 +221,9 @@ void main() {
 export const QUALITY = {
   high: { MARCH_STEPS: 120, SHADOW_STEPS: 28 },
   low: { MARCH_STEPS: 84, SHADOW_STEPS: 12 },
+  // ground, roads, water and sky without the props: builds in seconds even where the full shader takes a minute,
+  // so a first visit on laptop graphics shows the land while trees and houses are still being built
+  quick: { MARCH_STEPS: 84, SHADOW_STEPS: 12, NO_PROPS: 1 },
 };
 
 export class WorldPass {

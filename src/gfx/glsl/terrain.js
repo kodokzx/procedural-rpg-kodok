@@ -74,6 +74,7 @@ float traceScene(vec3 ro, vec3 rd, float tMin, float tMax, bool sh, inout Hit hi
       }
       d = above < PROP_HMAX ? above * 0.5 : (above - PROP_HMAX) * 0.5 + 0.35;
     }
+#ifndef NO_PROPS
     if (above < PROP_HMAX) {
       ivec2 cell = ivec2(floor(p.xz / CELL));
       if (cell != last) { last = cell; has = cellProp(cell, pr); if (has) pm = propRot(pr); }
@@ -94,6 +95,7 @@ float traceScene(vec3 ro, vec3 rd, float tMin, float tMax, bool sh, inout Hit hi
       }
       d = min(d, cellExit(p.xz, rd.xz));
     }
+#endif
     tPrev = t;
     if (sh) {
       t += clamp(d, 0.07, 5.0);
